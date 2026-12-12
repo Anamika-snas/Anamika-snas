@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dive log · anamika-snas</title>
+<meta name="description" content="Anamika's interactive deep-sea developer terminal. Type help to start.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --abyss: #020a16; --deep: #041a33; --cyan: #5ee7ff; --ice: #bdeef2; --text: #d6eef0;
+    --dim: #6f97a3; --coral: #ff7a59; --kelp: #7dffb2; --gold: #ffd166;
+    --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+    --serif: 'Shippori Mincho', 'Hiragino Mincho ProN', Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--abyss); color: var(--text); font-family: var(--mono); }
+  body {
+    background:
+      linear-gradient(180deg, rgba(2,10,22,.35) 0%, rgba(2,10,22,.75) 55%, rgba(2,10,22,.95) 100%),
+      url('../assets/deep-sea.jpg') center top / cover no-repeat fixed;
+    display: grid; place-items: center; padding: 28px 16px;
+    overflow-x: hidden;
+  }
+  /* drifting light rays */
+  body::before {
+    content: ""; position: fixed; inset: -20% -10% auto -10%; height: 90vh; pointer-events: none;
+    background: repeating-linear-gradient(100deg, rgba(190,245,255,.07) 0 40px, transparent 40px 120px);
+    filter: blur(14px); animation: rays 14s ease-in-out infinite alternate; mix-blend-mode: screen;
+  }
+  @keyframes rays { from { transform: translateX(-3%) skewX(-4deg); opacity: .6 } to { transform: translateX(3%) skewX(4deg); opacity: 1 } }
+  .bubble { position: fixed; bottom: -20px; border: 1px solid rgba(223,248,255,.55); border-radius: 50%; pointer-events: none;
+    animation: rise linear infinite; }
+  @keyframes rise { to { transform: translate(var(--sway), -110vh); opacity: 0 } }
+
+  .shell {
+    position: relative; width: min(920px, 100%); height: min(640px, calc(100vh - 56px));
+    display: flex; flex-direction: column;
+    background: linear-gradient(160deg, rgba(6,38,70,.72), rgba(2,12,26,.88));
+    border: 1px solid rgba(94,231,255,.35); border-radius: 16px;
+    box-shadow: 0 0 0 1px rgba(94,231,255,.06), 0 30px 80px rgba(0,0,0,.55), 0 0 60px rgba(63,208,255,.12) inset;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    animation: surface .9s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes surface { from { opacity: 0; transform: translateY(24px) scale(.98) } }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(94,231,255,.15); }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .bar .title { margin-left: 10px; color: var(--cyan); font-size: 13px; letter-spacing: .5px; text-shadow: 0 0 12px rgba(94,231,255,.6); }
+  .bar .depth { margin-left: auto; color: var(--dim); font-size: 11px; letter-spacing: 2px; }
+  #out { flex: 1; overflow-y: auto; padding: 18px 20px 6px; font-size: 13.5px; line-height: 1.65; scrollbar-width: thin; scrollbar-color: rgba(94,231,255,.3) transparent; }
+  #out .line { white-space: pre-wrap; word-break: break-word; }
+  .prompt { color: var(--kelp); }
+  .path { color: var(--cyan); }
+  .muted { color: var(--dim); }
+  .hi { color: #fff; }
+  .c { color: var(--cyan); }
+  .k { color: var(--coral); }
+  .g { color: var(--gold); }
+  .ok { color: var(--kelp); }
+  .serif { font-family: var(--serif); font-size: 15px; color: var(--ice); }
+  a { color: var(--cyan); text-decoration: none; border-bottom: 1px dashed rgba(94,231,255,.5); }
+  a:hover { color: #fff; border-bottom-style: solid; }
+  .cmd-chip { cursor: pointer; color: var(--cyan); border: 1px solid rgba(94,231,255,.35); border-radius: 999px; padding: 1px 9px; margin: 2px 4px 2px 0; display: inline-block; font-size: 12px; background: rgba(94,231,255,.06); }
+  .cmd-chip:hover { background: rgba(94,231,255,.18); color: #fff; }
+  .card { white-space: normal; border: 1px solid rgba(94,231,255,.22); border-radius: 10px; padding: 10px 14px; margin: 8px 0; background: rgba(2,12,26,.45); }
+  .card .name { color: #fff; font-weight: 700; }
+  .tags span { display: inline-block; font-size: 11px; color: var(--ice); border: 1px solid rgba(167,221,228,.35); border-radius: 999px; padding: 0 8px; margin: 4px 4px 0 0; }
+  img.koi { width: 100%; max-width: 760px; border-radius: 12px; margin: 6px 0; display: block; }
+
+  .input-row { display: flex; align-items: center; gap: 10px; padding: 10px 20px 16px; font-size: 13.5px; }
+  #cmd { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; caret-color: var(--cyan); }
+  .hint { color: var(--dim); font-size: 11px; padding: 0 20px 12px; letter-spacing: .3px; }
+  .hint kbd { font-family: inherit; color: var(--ice); border: 1px solid rgba(167,221,228,.35); border-radius: 4px; padding: 0 5px; }
+  @media (max-width: 600px) { #out, .input-row { font-size: 12.5px; } .bar .depth { display: none; } }
+  @media (prefers-reduced-motion: reduce) { body::before, .bubble, .shell { animation: none !important; } }
+</style>
+</head>
+<body>
+<main class="shell" aria-label="Interactive terminal">
+  <div class="bar">
+    <span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
+    <span class="title">dive-log — anamika@deep-sea</span>
+    <span class="depth" id="depth">DEPTH 0 m</span>
+  </div>
+  <div id="out" role="log" aria-live="polite"></div>
+  <label class="input-row" for="cmd">
+    <span><span class="prompt">anamika@deep-sea</span><span class="muted">:</span><span class="path" id="cwd">~</span><span class="muted">$</span></span>
+    <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type a command" autofocus>
+  </label>
+  <div class="hint">type <kbd>help</kbd> · <kbd>Tab</kbd> completes · <kbd>↑</kbd><kbd>↓</kbd> history · <kbd>Ctrl</kbd>+<kbd>L</kbd> clears</div>
+</main>
+
+<script>
+const GH = 'https://github.com/Anamika-snas';
+const RAW = 'https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/';
+const DATA = {
+  projects: {
+    credipay: { name: 'CrediPay', what: 'UPI credit score for small shops',
+      desc: 'A merchant-first fintech platform that uses UPI transaction history to estimate creditworthiness for small Kirana shops.',
+      tags: ['Next.js', 'Firebase', 'Gemini', 'Tailwind'],
+      links: [['repo', GH + '/UPI-Credit-Score-for-Small-Shops-'], ['live', 'https://upi-credit-score-for-small-shops.vercel.app/onboarding']] },
+    auraloop: { name: 'AuraLoop', what: 'round-up savings for Gen-Z',
+      desc: 'Rounds every spend up to the nearest ₹10/₹20/₹50 and drops the change into savings goals. Dashboard, PWA or Android app. Top 30 at the Bower / T-Hub AI Hackathon.',
+      tags: ['React', 'Vite', 'Tailwind', 'Capacitor', 'Supabase'],
+      links: [['repo', GH + '/finance-controller'], ['live', 'https://finance-controller-nine.vercel.app']] },
+    erp: { name: 'Campus Connect ERP', what: "MLRIT's college ERP (team project)",
+      desc: 'One Next.js app with role-based portals for students, faculty, HODs, deans and the offices around them.',
+      tags: ['Next.js', 'TypeScript', 'Tailwind', 'Supabase', 'TanStack Query'],
+      links: [['live', 'https://campushub.mlrit.ac.in']] },
+    ems: { name: 'EMS', what: 'event management for college clubs',
+      desc: 'Club events with IIC-hosted and self-hosted flows, a club dashboard, an event calendar and admin reports.',
+      tags: ['Next.js', 'TypeScript', 'Supabase', 'NextAuth.js'],
+      links: [['repo', GH + '/ems']] },
+    slidepilot: { name: 'SlidePilot', what: 'control your slides from any phone',
+      desc: 'Scan a QR code, get approved by the presenter, and drive the presentation from your phone browser. No app install.',
+      tags: ['React', 'Node.js', 'Socket.IO', 'SQLite'],
+      links: [['repo', GH + '/-SlidePilot']] },
+    studymate: { name: 'StudyMate & CareerCompass', what: 'two AI agents for students',
+      desc: 'RAG over your lecture PDFs, and a resume-to-job-description matcher with evidence checks.',
+      tags: ['Python', 'LangChain', 'Gemini', 'Streamlit'],
+      links: [['repo', GH + '/ai--agent-']] },
+  },
+  stack: [
+    ['Languages', 'Python · JavaScript · TypeScript · Java · C · HTML · CSS'],
+    ['Frontend', 'React · Next.js · Tailwind CSS · Vite'],
+    ['Backend', 'Node.js · Express · FastAPI · Socket.IO · JWT'],
+    ['Databases', 'MySQL · MongoDB · Firebase · Supabase · SQLite'],
+    ['AI / ML', 'TensorFlow · OpenCV · scikit-learn · LangChain · Gemini · Hugging Face · Streamlit · NumPy · Pandas'],
+    ['Tools', 'Git · GitHub · VS Code · Postman · Figma · Vercel · Netlify · Electron · Arduino · Capacitor · Render · Notion'],
+  ],
+  achievements: [
+    'Top 30 · Bower / T-Hub AI Hackathon (AuraLoop)',
+    'Top 108 · CodeQuesters / Supervity National Hackathon',
+    'Winner · Eloqvent 2024',
+    'GitHub Copilot Dev Days',
+    'Top 10 quiz · Elastic × AWS GenAI meetup',
+  ],
+  links: {
+    github: GH,
+    linkedin: 'https://www.linkedin.com/in/anamikak3131/',
+    portfolio: 'https://anamikakumari-qddvxxtaa-anamikakumarisnas-7557s-projects.vercel.app/',
+    profile: GH,
+  },
+};
+
+const out = document.getElementById('out');
+const input = document.getElementById('cmd');
+const depthEl = document.getElementById('depth');
+let depth = 0;
+const history = [];
+let hIdx = 0;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const link = (label, url) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+const chip = c => `<span class="cmd-chip" data-cmd="${esc(c)}">${esc(c)}</span>`;
+function print(html, cls = '') { const d = document.createElement('div'); d.className = 'line ' + cls; d.innerHTML = html; out.appendChild(d); out.scrollTop = out.scrollHeight; return d; }
+function dive(m) { depth += m; depthEl.textContent = `DEPTH ${depth} m`; }
+
+const COMMANDS = {
+  help: { desc: 'list every command', run() {
+    print('<span class="c">available commands</span>');
+    Object.entries(COMMANDS).filter(([, v]) => !v.hidden).forEach(([k, v]) =>
+      print(`  ${chip(k)}<span class="muted">${esc(v.desc)}</span>`));
+    print('<span class="muted">tip: click any command to run it.</span>');
+  } },
+  whoami: { desc: 'who is down here', run() {
+    print('<span class="hi">Anamika</span> <span class="muted">· @Anamika-snas</span>');
+    print('AI Developer · Full-Stack Engineer · Open Source Enthusiast');
+    print('<span class="serif">“Curious mind. Too many ideas. Always building.”</span>');
+  } },
+  about: { desc: 'the longer story', run() {
+    print("I'm a B.Tech student at MLRIT, Hyderabad, and I learn by shipping.");
+    print('Hackathon builds, campus tools, AI experiments, and small, weird side projects.');
+    print('I build things, break things, and learn from both.');
+    print(`<span class="muted">try</span> ${chip('dna')} <span class="muted">or</span> ${chip('projects')}`);
+  } },
+  dna: { desc: 'how I work', run() {
+    ['I learn by building, not by watching.', 'I pick up unfamiliar tech on purpose.', 'I break big problems into small ones.',
+     'I build things people can actually use.', "I'm always curious about what's next."]
+      .forEach((t, i) => print(`<span class="k">0${i + 1}</span>  <span class="serif">${esc(t)}</span>`));
+  } },
+  projects: { desc: 'what I\'m building · projects <name>', run(args) {
+    const key = (args[0] || '').toLowerCase();
+    if (key) {
+      const p = DATA.projects[key];
+      if (!p) return print(`<span class="k">no project called "${esc(key)}".</span> <span class="muted">try:</span> ${Object.keys(DATA.projects).map(k => chip('projects ' + k)).join('')}`);
+      dive(40);
+      return print(`<div class="card"><span class="name">${esc(p.name)}</span> <span class="muted">— ${esc(p.what)}</span><br>${esc(p.desc)}
+        <div class="tags">${p.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>
+        <div style="margin-top:6px">${p.links.map(([l, u]) => link(l === 'repo' ? '📂 repository' : '🌐 live', u)).join(' &nbsp; ')}</div></div>`.replace(/\n\s*/g, ' '));
+    }
+    Object.entries(DATA.projects).forEach(([k, p]) =>
+      print(`<span class="c">●</span> <span class="hi">${esc(p.name.padEnd(26))}</span><span class="muted">${esc(p.what)}</span>  ${chip('projects ' + k)}`));
+  } },
+  stack: { desc: 'tools I build with', run() {
+    DATA.stack.forEach(([c, t]) => print(`<span class="c">${esc(c.padEnd(11))}</span>${esc(t)}`));
+  } },
+  achievements: { desc: 'things I\'m proud of', run() {
+    DATA.achievements.forEach(a => print(`<span class="g">✦</span> ${esc(a)}`));
+  } },
+  koi: { desc: 'check on the koi pond', run() {
+    dive(10);
+    const img = new Image();
+    img.className = 'koi'; img.alt = 'Koi pond contribution graph';
+    img.src = RAW + 'koi-dark.svg';
+    img.onerror = () => { d.innerHTML = '<span class="muted">the koi is still asleep: the pond is drawn by a GitHub Action after the first push.</span>'; };
+    const d = print(''); d.appendChild(img);
+    print('<span class="muted">darker water = more commits · the koi grows as it eats</span>');
+  } },
+  journal: { desc: 'this month\'s dev log', run() {
+    print('<span class="c">December 2026</span>');
+    print('<span class="k">built</span>     admin screens + event form for EMS · device pairing for SlidePilot · Windows installer for Desktop Buddy');
+    print('<span class="k">learned</span>   real-time pairing with Socket.IO · desktop installers from GitHub Actions · closing cross-role data leaks');
+    print('<span class="k">next</span>      RAG pipelines and AI agents · fine-tuning on Hugging Face · system design');
+  } },
+  contact: { desc: 'say hi', run() {
+    print(`${link('linkedin', DATA.links.linkedin)}  ·  ${link('github', DATA.links.github)}  ·  ${link('portfolio', DATA.links.portfolio)}`);
+  } },
+  open: { desc: 'open github | linkedin | portfolio', run(args) {
+    const u = DATA.links[(args[0] || '').toLowerCase()];
+    if (!u) return print(`<span class="muted">usage:</span> ${['github', 'linkedin', 'portfolio'].map(x => chip('open ' + x)).join('')}`);
+    window.open(u, '_blank', 'noopener'); print(`<span class="ok">opening</span> ${link(u, u)}`);
+  } },
+  git: { desc: 'git -koi · check how big the koi has grown', async run(args) {
+    const flag = (args[0] || '').toLowerCase();
+    if (!['-koi', '--koi', 'koi', 'status'].includes(flag)) {
+      print(`<span class="muted">usage:</span> ${chip('git -koi')}`);
+      return print('<span class="muted">(this is a pond, not a repo. the koi only answers to -koi.)</span>');
+    }
+    dive(25);
+    const wait = print('<span class="muted">fetching origin/pond...</span>');
+    let total = null, pct = null;
+    try {
+      const svg = await (await fetch(RAW + 'koi-dark.svg', { cache: 'no-store' })).text();
+      const m = svg.match(/aria-label="Koi pond: ([\d,]+) contributions this year, koi (\d+% grown|fully grown)"/);
+      if (m) { total = m[1]; pct = m[2] === 'fully grown' ? 100 : parseInt(m[2]); }
+    } catch (e) { /* offline or pond not drawn yet */ }
+    if (total === null) {
+      wait.innerHTML = '<span class="k">fatal:</span> the pond has not been drawn yet.';
+      return print('<span class="muted">hint: the koi pond is made by a GitHub Action after the first push. try again later.</span>');
+    }
+    const filled = Math.round(pct / 5);
+    const bar = '█'.repeat(filled) + '<span class="muted">' + '░'.repeat(20 - filled) + '</span>';
+    wait.innerHTML = '<span class="muted">fetching origin/pond... </span><span class="ok">done</span>';
+    print('On branch <span class="c">pond</span>');
+    print(pct >= 100 ? 'Your koi is <span class="ok">fully grown</span>. 🎏' : `Your koi is <span class="g">${pct}% grown</span>.`);
+    print(`  <span class="muted">(${esc(total)} contributions this year · full size at 1,000)</span>`);
+    print('&nbsp;');
+    print(`  <span class="k">koi</span>     ${bar}  ${pct}%`);
+    print('  <span class="k">water</span>   <span class="muted">darker squares = more commits that day</span>');
+    print('  <span class="k">diet</span>    <span class="muted">eats one square for every day I committed</span>');
+    print('&nbsp;');
+    COMMANDS.koi.run([]);
+  } },
+  boot: { desc: 'run the boot sequence again', run() { bootSeq(); } },
+  clear: { desc: 'clear the screen', run() { out.innerHTML = ''; } },
+  // hidden ones
+  dive: { hidden: true, run() {
+    dive(1000);
+    print('<span class="c">⇣ descending...</span>');
+    print('<span class="muted">the light fades. a jellyfish blinks at you. something glows in the dark:</span>');
+    print('<span class="serif">“you found the bottom of the log. thanks for reading this far. now go build something.” 🐋</span>');
+  } },
+  sudo: { hidden: true, run() { print('<span class="k">permission denied:</span> the ocean answers to no one.'); } },
+  ls: { hidden: true, run() { print(['about', 'dna', 'projects/', 'stack', 'achievements', 'koi.svg', 'journal.md', '.secret'].map(x => x === '.secret' ? `<span class="muted">${x}</span>` : `<span class="c">${x}</span>`).join('   ')); } },
+  cat: { hidden: true, run(args) {
+    const f = (args[0] || '').replace(/\/$/, '');
+    if (f === '.secret') return COMMANDS.dive.run();
+    if (COMMANDS[f.replace('.md', '').replace('.svg', '')]) return COMMANDS[f.replace('.md', '').replace('.svg', '')].run([]);
+    print(`<span class="k">cat: ${esc(f || '?')}: no such file</span>`);
+  } },
+  exit: { hidden: true, run() { print("you can't. the ocean is too nice. 🫧"); } },
+};
+const ALIASES = { '?': 'help', 'h': 'help', 'cls': 'clear', 'ach': 'achievements', 'proj': 'projects', 'p': 'projects', 'socials': 'contact' };
+
+function run(raw) {
+  const line = raw.trim();
+  print(`<span class="prompt">anamika@deep-sea</span><span class="muted">:</span><span class="path">~</span><span class="muted">$</span> <span class="hi">${esc(line)}</span>`);
+  if (!line) return;
+  history.push(line); hIdx = history.length;
+  const [name, ...args] = line.split(/\s+/);
+  const key = ALIASES[name.toLowerCase()] || name.toLowerCase();
+  const c = COMMANDS[key];
+  if (c) c.run(args); else print(`<span class="k">command not found: ${esc(name)}</span> <span class="muted">· try</span> ${chip('help')}`);
+}
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { run(input.value); input.value = ''; }
+  else if (e.key === 'ArrowUp') { if (hIdx > 0) input.value = history[--hIdx]; e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { hIdx = Math.min(history.length, hIdx + 1); input.value = history[hIdx] || ''; e.preventDefault(); }
+  else if (e.key === 'Tab') {
+    e.preventDefault();
+    const v = input.value.toLowerCase();
+    const parts = v.split(/\s+/);
+    if (parts.length === 1) {
+      const m = Object.keys(COMMANDS).filter(k => !COMMANDS[k].hidden && k.startsWith(v));
+      if (m.length === 1) input.value = m[0] + ' '; else if (m.length) print(m.map(chip).join(''));
+    } else if (parts[0] === 'git') {
+      input.value = 'git -koi';
+    } else if (parts[0] === 'projects') {
+      const m = Object.keys(DATA.projects).filter(k => k.startsWith(parts[1]));
+      if (m.length === 1) input.value = 'projects ' + m[0]; else if (m.length) print(m.map(k => chip('projects ' + k)).join(''));
+    }
+  } else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); out.innerHTML = ''; }
+});
+out.addEventListener('click', e => { const c = e.target.closest('.cmd-chip'); if (c) { run(c.dataset.cmd); input.focus(); } });
+document.addEventListener('click', e => { if (!e.target.closest('a, .cmd-chip') && !window.getSelection().toString()) input.focus(); });
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function typeLine(text, cls, speed = 18) {
+  const d = print('', cls);
+  for (const ch of text) { d.textContent += ch; await sleep(speed); }
+  return d;
+}
+async function bootSeq() {
+  input.disabled = true;
+  const steps = [['> INITIALIZING DEVELOPER ENVIRONMENT...', ''], ['> LOADING PROJECTS...', ' ✓'], ['> CONNECTING TO GITHUB...', ' ✓'], ['> SYSTEM READY.', '']];
+  for (const [t, mark] of steps) {
+    const d = await typeLine(t, t.includes('READY') ? 'ok' : '');
+    if (mark) { await sleep(220); d.innerHTML += `<span class="ok">${mark}</span>`; }
+    await sleep(160);
+  }
+  print('&nbsp;');
+  print('<span class="serif">Welcome to the dive log. Everything here is real and clickable.</span>');
+  print(`<span class="muted">start with</span> ${chip('whoami')}${chip('projects')}${chip('stack')}${chip('achievements')}${chip('git -koi')}${chip('help')}`);
+  input.disabled = false; input.focus();
+}
+
+// bubbles
+for (let i = 0; i < 18; i++) {
+  const b = document.createElement('span'); b.className = 'bubble';
+  const s = 3 + Math.random() * 9;
+  Object.assign(b.style, { left: Math.random() * 100 + 'vw', width: s + 'px', height: s + 'px',
+    animationDuration: 9 + Math.random() * 12 + 's', animationDelay: -Math.random() * 20 + 's' });
+  b.style.setProperty('--sway', (Math.random() * 60 - 30) + 'px');
+  document.body.appendChild(b);
+}
+
+// ?run=whoami;projects auto-runs commands (handy for sharing a link to a specific view)
+(async () => {
+  await bootSeq();
+  const q = new URLSearchParams(location.search).get('run');
+  if (q) for (const c of q.split(';')) { run(c); await sleep(120); }
+})();
+</script>
+</body>
+</html>
