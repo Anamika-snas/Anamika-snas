@@ -24,7 +24,7 @@
   <img width="100%" alt="Koi pond: the koi grows with my contributions" src="https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/koi.svg" />
 </picture>
 
-<p align="center"><img src="./koi/koi.gif" width="60%" alt="My pixel-art koi, drawn each day from my GitHub activity" /></p>
+<p align="center"><img src="./koi/koi-card.svg" width="100%" alt="My koi: a pixel koi that swims freely around a pond every day, drawn from my public GitHub activity. More commits, bigger koi." /></p>
 
 <img src="./assets/cards/quote.svg" width="49%" alt="Stay curious. Keep swimming upstream." />
 <img src="./assets/cards/farewell.svg" width="49%" alt="On to the next challenge." />

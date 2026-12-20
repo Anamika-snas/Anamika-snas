@@ -128,7 +128,7 @@ def art(name, x, y, w, h, extra=""):
     f = next(ART.glob(name + ".*"))
     mime = {"webp": "image/webp", "jpg": "image/jpeg", "png": "image/png"}[f.suffix[1:]]
     uri = f"data:{mime};base64," + base64.b64encode(f.read_bytes()).decode()
-    return f'<image x="{x}" y="{y}" width="{w}" height="{h}" href="{uri}" xlink:href="{uri}" preserveAspectRatio="xMidYMid meet" {extra}/>'
+    return f'<image x="{x}" y="{y}" width="{w}" height="{h}" href="{uri}" preserveAspectRatio="xMidYMid meet" {extra}/>'
 
 
 def drift(inner, dx=3, dy=-4, dur=7):
@@ -164,7 +164,7 @@ def techstack():
     out = []
     for i, n in enumerate(TECH_ROW):
         cx = 42 + i * slot
-        out.append(f'<image x="{cx-15}" y="64" width="30" height="30" href="{icons[n]}" xlink:href="{icons[n]}"/>'
+        out.append(f'<image x="{cx-15}" y="64" width="30" height="30" href="{icons[n]}"/>'
                    f'<text x="{cx}" y="114" text-anchor="middle" font-family="{SANS}" font-size="10" fill="{MUTED}">{n}</text>')
     body = f'''  {drift(art("koi-ink", 802, 34, 76, 64), 2, -3, 6)}
 {title(16, 36, "Tech Stack", ICON_CODE)}

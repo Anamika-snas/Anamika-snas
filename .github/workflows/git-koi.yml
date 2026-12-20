@@ -8,7 +8,7 @@ on:
     - cron: "20 0 * * *"
   workflow_dispatch:
   push:
-    paths: [.github/workflows/git-koi.yml]
+    paths: [.github/workflows/git-koi.yml, koi/koi_card.py]
 
 permissions:
   contents: write
@@ -29,10 +29,13 @@ jobs:
           # To write a line about today's koi into README.md between
           # <!-- koi-line:start --> and <!-- koi-line:end --> markers:
           #   readme-path: README.md
+      - name: Frame the koi in its card
+        run: python3 koi/koi_card.py koi/koi.gif koi/koi-card.svg
+
       - name: Commit the koi if it changed
         shell: bash
         run: |
-          git add koi/koi.gif
+          git add koi/koi.gif koi/koi-card.svg
           # If you set readme-path above, also stage the README:
           #   git add koi/koi.gif README.md
           if git diff --cached --quiet; then
