@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="100" viewBox="0 0 900 100" role="img" aria-label="Pond divider">
 <defs>
   <linearGradient id="s1lw" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#c4f1e8" stop-opacity="0"/>
-    <stop offset="0.12" stop-color="#8fd8cf"/>
-    <stop offset="0.5" stop-color="#52b8b8"/>
-    <stop offset="0.88" stop-color="#8fd8cf"/>
-    <stop offset="1" stop-color="#c4f1e8" stop-opacity="0"/>
+    <stop offset="0" stop-color="#f1c4d1" stop-opacity="0"/>
+    <stop offset="0.12" stop-color="#d88fa1"/>
+    <stop offset="0.5" stop-color="#b85266"/>
+    <stop offset="0.88" stop-color="#d88fa1"/>
+    <stop offset="1" stop-color="#f1c4d1" stop-opacity="0"/>
   </linearGradient>
   <linearGradient id="s1lf" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="#fff" stop-opacity="0"/>
@@ -42,7 +42,7 @@
         <animateTransform attributeName="transform" type="rotate" values="-14 -13 0;14 -13 0;-14 -13 0" dur="0.9s" repeatCount="indefinite"/>
       </path>
       <path d="M-2,-3 L-6,-8 L1,-3 Z M-2,3 L-6,8 L1,3 Z" fill="#e9a06b" opacity="0.9"/>
-      <path d="M11,0 C8,-5 -6,-5 -13,0 C-6,5 8,5 11,0 Z" fill="#7d97a8"/>
+      <path d="M11,0 C8,-5 -6,-5 -13,0 C-6,5 8,5 11,0 Z" fill="#a87d7f"/>
       <ellipse cx="4" cy="-0.5" rx="3.2" ry="2.2" fill="#e2702d"/>
       <ellipse cx="-5" cy="0.8" rx="2.6" ry="1.6" fill="#e2702d" opacity="0.9"/>
     </g></g><animateMotion dur="22s" begin="-11.0s" repeatCount="indefinite" rotate="auto" path="M-60,60 C200,46 350,74 470,60 S760,48 960,60"/></g>

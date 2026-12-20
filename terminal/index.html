@@ -207,7 +207,7 @@ const COMMANDS = {
     img.src = RAW + 'koi-dark.svg';
     img.onerror = () => { d.innerHTML = '<span class="muted">the koi is still asleep: the pond is drawn by a GitHub Action after the first push.</span>'; };
     const d = print(''); d.appendChild(img);
-    print('<span class="muted">darker water = more commits · the koi grows as it eats</span>');
+    print('<span class="muted">darker water = more commits · the koi grows with my contributions</span>');
   } },
   journal: { desc: 'this month\'s dev log', run() {
     print('<span class="c">December 2026</span>');
@@ -250,7 +250,7 @@ const COMMANDS = {
     print('&nbsp;');
     print(`  <span class="k">koi</span>     ${bar}  ${pct}%`);
     print('  <span class="k">water</span>   <span class="muted">darker squares = more commits that day</span>');
-    print('  <span class="k">diet</span>    <span class="muted">eats one square for every day I committed</span>');
+    print('  <span class="k">diet</span>    <span class="muted">commits. more commits, bigger koi</span>');
     print('&nbsp;');
     COMMANDS.koi.run([]);
   } },

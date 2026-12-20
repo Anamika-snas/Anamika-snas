@@ -2,9 +2,9 @@
 """Koi pond contribution graph — a watercolor pond.
 
 Each day is a patch of water. More contributions -> deeper, darker water.
-One kohaku koi swims from square to square like the snake game, eating every
-day you contributed; the pond refills and it starts again. It grows as it eats,
-and its full size depends on your yearly contributions (full at FULL_AT). Animated SVG (SMIL), no JS, no web
+One kohaku koi glides around the pond in a smooth endless loop, its body
+bending through the turns and its tail trailing in a wave. Its size depends on
+your yearly contributions (full at FULL_AT). Animated SVG (SMIL), no JS, no web
 fonts, so it renders inside a GitHub README <img>.
 
 Usage:
@@ -12,17 +12,21 @@ Usage:
   python3 koi.py <user> <out_dir> --data calendar.json      # use saved GraphQL JSON
   add --bg picture.jpg to paint the pond with a picture
 """
+import bisect
 import datetime
 import json
 import math
 import os
+import re
 import sys
 import urllib.request
 
 FULL_AT = 1000            # contributions for a fully grown koi
 MIN_SIZE, MAX_SIZE = 0.40, 0.85
-SPEED = 95               # px per second while swimming
-MAX_LOOP = 70            # seconds; speed up if the route is longer
+SPEED = 52               # px per second while swimming
+BEAT = 1.5               # seconds per tail beat
+FRAMES = 8               # body poses per tail beat
+ANCHOR = 17              # point of the fish (its head) that rides the path
 CELL, GAP = 11, 3
 STEP = CELL + GAP
 MX, MT, MB = 34, 30, 54   # pond margins: sides, top, bottom (footer lives in bottom)
@@ -31,17 +35,17 @@ SERIF = "'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',Georgia,'Times New R
 
 # The pond is a painting: same teal water in both modes. Only the footer text changes.
 POND = {
-    "base": ("#2a9a9c", "#137080", "#0b4b60"),           # centre -> edge
-    "blot": ("#3fb3ad", "#0d5c70", "#1b8a8f"),             # watercolor blooms
-    "water": ["#c4f1e8", "#a3e6da", "#52b8b8", "#13627c", "#05263b"],
-    "shadow": "#05303f",
+    "base": ("#9c2a40", "#801322", "#600b14"),           # centre -> edge
+    "blot": ("#b33f59", "#700d19", "#8f1b30"),             # watercolor blooms
+    "water": ["#f1c4d1", "#e6a3b5", "#b85266", "#7c131e", "#3b0507"],
+    "shadow": "#3f050b",
     "pad": ("#c8df3a", "#97c22e", "#6f9c22"),              # light, mid, vein
-    "foam": "#e9fbf7",
-    "rim": "#0b4b60",
+    "foam": "#fbe9ee",
+    "rim": "#600b14",
 }
 FOOTER = {
-    "koi": {"ink": "#0f4a57", "muted": "#4f8790"},
-    "koi-dark": {"ink": "#d6f2ee", "muted": "#7fb3b5"},
+    "koi": {"ink": "#570f18", "muted": "#904f58"},
+    "koi-dark": {"ink": "#f2d6dd", "muted": "#b57f89"},
 }
 LEVELS = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2,
           "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
@@ -80,40 +84,101 @@ def fin_stripes(n, length, spread):
         for k in range(n))
 
 
-def koi(tid, size):
+class Swim:
+    """A closed, smooth route, and the fish's bent body at every moment on it."""
+
+    def __init__(self, pts, size):
+        self.size = size
+        n = len(pts)
+        self.path = f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"
+        self.line, self.at = [pts[0]], [0.0]
+        for i in range(n):              # closed Catmull-Rom curve
+            p0, p1, p2, p3 = (pts[(i + k) % n] for k in (-1, 0, 1, 2))
+            c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+            c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+            self.path += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
+            for k in range(1, 61):
+                t = k / 60
+                q = tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * e
+                          for a, b, c, e in zip(p1, c1, c2, p2))
+                self.at.append(self.at[-1] + math.dist(self.line[-1], q))
+                self.line.append(q)
+        self.length = self.at[-1]
+        self.beats = max(1, round(self.length / SPEED / BEAT))   # whole beats, so the loop is seamless
+        self.T = self.length / SPEED
+
+    def point(self, s):
+        s %= self.length
+        i = min(max(bisect.bisect_right(self.at, s), 1), len(self.at) - 1)
+        f = (s - self.at[i - 1]) / ((self.at[i] - self.at[i - 1]) or 1)
+        a, b = self.line[i - 1], self.line[i]
+        return a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+
+    def heading(self, s):
+        a, b = self.point(s - 2), self.point(s + 2)
+        return math.atan2(b[1] - a[1], b[0] - a[0])
+
+    def warp(self, x, y, t):
+        """Fish point (x, y) at loop time t (0..1): its spine lies along the route."""
+        s = t * self.length
+        px, py = self.point(s)
+        h = self.heading(s)
+        back = ANCHOR - x
+        qx, qy = self.point(s - back * self.size)
+        hq = self.heading(s - back * self.size)
+        # swimming wave: starts at the head, gets wider and later toward the tail
+        u = max(back, 0) / 83
+        y += 9 * u ** 1.6 * math.sin(2 * math.pi * (self.beats * t - 0.75 * u))
+        dx = (qx - y * self.size * math.sin(hq) - px) / self.size
+        dy = (qy + y * self.size * math.cos(hq) - py) / self.size
+        return (ANCHOR + dx * math.cos(h) + dy * math.sin(h),
+                -dx * math.sin(h) + dy * math.cos(h))
+
+    def bend(self, d, attrs):
+        """<path> for d (absolute M/L/C/Z only) that bends as the fish swims."""
+        def pose(t):
+            return re.sub(r"(-?[\d.]+),(-?[\d.]+)",
+                          lambda m: "{:.1f},{:.1f}".format(*self.warp(float(m[1]), float(m[2]), t)), d)
+        n = self.beats * FRAMES
+        poses = [pose(k / n) for k in range(n)]
+        return (f'<path d="{poses[0]}" {attrs}><animate attributeName="d" dur="{self.T:.2f}s" '
+                f'repeatCount="indefinite" values="{";".join(poses + poses[:1])}"/></path>')
+
+    def motion(self):
+        return (f'<animateMotion dur="{self.T:.2f}s" repeatCount="indefinite" rotate="auto" '
+                f'calcMode="paced" path="{self.path}"/>')
+
+
+def koi(tid, swim):
     cid = f"kb-{tid}"
+    b = swim.bend
     fin = f"""<path d="{FIN}" fill="#fdf7ef" fill-opacity="0.92"/>
       <g stroke="#e9c9b5" stroke-width="0.45" fill="none" opacity="0.9">{fin_stripes(5, 17, 16)}</g>"""
-    return f"""<g transform="scale({size:.3f})">
-  <defs><clipPath id="{cid}"><path d="{BODY}"/></clipPath></defs>
+    rays = ("M-33,0 C-42,-3 -50,-8 -62,-12 M-33,0 C-43,-1.5 -50,-4 -58,-6 "
+            "M-33,0 C-43,1.5 -50,4 -58,6 M-33,0 C-42,3 -50,8 -62,12")
+    pelvic = ("M-12,-6 C-15,-11 -20,-12 -23,-11 C-20,-9 -17,-7 -15,-5 Z "
+              "M-12,6 C-15,11 -20,12 -23,11 C-20,9 -17,7 -15,5 Z")
+    flap = ('<animateTransform attributeName="transform" type="rotate" values="4;-14;4" dur="3s" '
+            'repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>')
+    return f"""<g transform="scale({swim.size:.3f}) translate({-ANCHOR},0)">
+  <defs><clipPath id="{cid}">{b(BODY, "")}</clipPath></defs>
   <!-- tail -->
-  <g>
-    <path d="{TAIL}" fill="#fdf7ef" fill-opacity="0.9"/>
-    <g stroke="#ecc8b0" stroke-width="0.5" fill="none" opacity="0.85">
-      <path d="M-33,0 C-42,-3 -50,-8 -62,-12"/><path d="M-33,0 C-43,-1.5 -50,-4 -58,-6"/>
-      <path d="M-33,0 C-43,1.5 -50,4 -58,6"/><path d="M-33,0 C-42,3 -50,8 -62,12"/>
-    </g>
-    <path d="M-34,-1 C-40,-6 -46,-10 -52,-11" stroke="#f08a4c" stroke-width="1.2" fill="none" opacity="0.5"/>
-    <animateTransform attributeName="transform" type="rotate" values="-14 -32 0;14 -32 0;-14 -32 0" dur="1.8s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>
-  </g>
+  {b(TAIL, 'fill="#fdf7ef" fill-opacity="0.9"')}
+  {b(rays, 'stroke="#ecc8b0" stroke-width="0.5" fill="none" opacity="0.85"')}
+  {b("M-34,-1 C-40,-6 -46,-10 -52,-11", 'stroke="#f08a4c" stroke-width="1.2" fill="none" opacity="0.5"')}
   <!-- pectoral fins -->
-  <g transform="translate(8,-8)"><g>{fin}
-    <animateTransform attributeName="transform" type="rotate" values="0;-22;0" dur="1.8s" repeatCount="indefinite"/></g></g>
-  <g transform="translate(8,8) scale(1,-1)"><g>{fin}
-    <animateTransform attributeName="transform" type="rotate" values="0;-22;0" dur="1.8s" begin="-0.9s" repeatCount="indefinite"/></g></g>
+  <g transform="translate(8,-8)"><g>{fin}{flap}</g></g>
+  <g transform="translate(8,8) scale(1,-1)"><g>{fin}{flap}</g></g>
   <!-- small pelvic fins -->
-  <path d="M-12,-6 C-15,-11 -20,-12 -23,-11 C-20,-9 -17,-7 -15,-5 Z" fill="#fdf7ef" fill-opacity="0.85"/>
-  <path d="M-12,6 C-15,11 -20,12 -23,11 C-20,9 -17,7 -15,5 Z" fill="#fdf7ef" fill-opacity="0.85"/>
+  {b(pelvic, 'fill="#fdf7ef" fill-opacity="0.85"')}
   <!-- body -->
-  <path d="{BODY}" fill="#fbf3e6"/>
+  {b(BODY, 'fill="#fbf3e6"')}
   <g clip-path="url(#{cid})" filter="url(#rough-{tid})">
     <ellipse cx="17" cy="0" rx="8.5" ry="7.2" fill="#e4501d"/>
-    <path d="M7,-11 C4,-5 6,-1 2,2 C-2,5 -7,3 -8,-1 C-9,-6 -5,-11 7,-11 Z" fill="#ee7426"/>
-    <path d="M-4,4 C-6,9 -12,11 -15,8 C-17,5 -14,2 -9,1 C-7,0 -5,1 -4,4 Z" fill="#e85e22"/>
-    <path d="M-16,-9 C-18,-4 -22,-2 -26,-3 C-27,-6 -22,-9 -16,-9 Z" fill="#f08a2c"/>
-    <path d="M-24,3 C-27,5 -31,4 -33,2 C-30,1 -27,1 -24,3 Z" fill="#ee7426"/>
-    <ellipse cx="-2" cy="-2.5" rx="22" ry="1.8" fill="#ffffff" opacity="0.35"/>
-    <path d="M-35,0 C-14,10 10,11 28,2 L28,12 L-35,12 Z" fill="#b8865f" opacity="0.13"/>
+    {b("M7,-11 C4,-5 6,-1 2,2 C-2,5 -7,3 -8,-1 C-9,-6 -5,-11 7,-11 Z", 'fill="#ee7426"')}
+    {b("M-4,4 C-6,9 -12,11 -15,8 C-17,5 -14,2 -9,1 C-7,0 -5,1 -4,4 Z M-24,3 C-27,5 -31,4 -33,2 C-30,1 -27,1 -24,3 Z", 'fill="#e85e22"')}
+    {b("M-16,-9 C-18,-4 -22,-2 -26,-3 C-27,-6 -22,-9 -16,-9 Z", 'fill="#f08a2c"')}
+    {b("M20,-2.5 C10,-5 -12,-5 -24,-2.5 C-12,-0.5 10,-0.5 20,-2.5 Z", 'fill="#ffffff" opacity="0.35"')}
   </g>
   <circle cx="22.5" cy="-5.2" r="1.1" fill="#3a2a22"/>
   <circle cx="22.5" cy="5.2" r="1.1" fill="#3a2a22"/>
@@ -121,10 +186,10 @@ def koi(tid, size):
 </g>"""
 
 
-def koi_shadow(size):
-    return (f'<g transform="scale({size:.3f})"><path d="{BODY}" fill="{POND["shadow"]}"/>'
-            f'<path d="{TAIL}" fill="{POND["shadow"]}"/>'
-            f'<path d="M8,-8 L-11,-25 L-2,-8 Z M8,8 L-11,25 L-2,8 Z" fill="{POND["shadow"]}"/></g>')
+def koi_shadow(swim):
+    fill = f'fill="{POND["shadow"]}"'
+    return (f'<g transform="scale({swim.size:.3f}) translate({-ANCHOR},0)">{swim.bend(BODY, fill)}{swim.bend(TAIL, fill)}'
+            f'<path d="M8,-8 L-11,-25 L-2,-8 Z M8,8 L-11,25 L-2,8 Z" {fill}/></g>')
 
 
 def lily(x, y, r, rot, drift=0):
@@ -187,67 +252,19 @@ def render(cal, user, theme, bg=None):
             row = (datetime.date.fromisoformat(d["date"]).weekday() + 1) % 7  # Sunday = 0
             days.append((x, row, LEVELS.get(d["contributionLevel"], 0), d))
 
-    # route: sweep column by column, zigzagging up and down (like the snake game)
-    centre = lambda x, r: (MX + x * STEP + CELL / 2, MT + r * STEP + CELL / 2)
-    start = (MX - 40, MT + gh / 2)
-    route = sorted((i for i, (_, _, lvl, _) in enumerate(days) if lvl > 0),
-                   key=lambda i: (days[i][0], days[i][1] if days[i][0] % 2 == 0 else -days[i][1]))
-    exit_pt = (W + 50, MT + gh / 2)
-    pts = [start] + [centre(days[i][0], days[i][1]) for i in route] + [exit_pt]
-
-    # open Catmull-Rom path through the route; measure each piece for timing
-    path = f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"
-    seg_len = []
-    for i in range(len(pts) - 1):
-        p0 = pts[i - 1] if i > 0 else pts[i]
-        p1, p2 = pts[i], pts[i + 1]
-        p3 = pts[i + 2] if i + 2 < len(pts) else p2
-        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
-        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-        path += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
-        prev, L = p1, 0.0
-        for k in range(1, 13):
-            t = k / 12
-            q = [(1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * e
-                 for a, b, c, e in zip(p1, c1, c2, p2)]
-            L += math.dist(prev, q)
-            prev = q
-        seg_len.append(L)
-    total_len = sum(seg_len) or 1
-    swim_t = max(total_len / SPEED, 8)
-    swim_t = min(swim_t, MAX_LOOP)
-    REST = 3.0                      # pond refills while the koi is away
-    T = swim_t + REST
-    k_end = swim_t / T              # path finishes here, then koi waits off-screen
-    eat_at = {}
-    acc = seg_len[0]
-    for j, i in enumerate(route):
-        eat_at[i] = acc / total_len * k_end
-        acc += seg_len[j + 1]
+    # route: a lazy loop, out along the top and back along the bottom (fractions of the pond)
+    swim = Swim([(6 + fx * (W - 12), 6 + fy * pond_h) for fx, fy in [
+        (0.17, 0.24), (0.33, 0.36), (0.50, 0.26), (0.67, 0.38), (0.83, 0.24), (0.915, 0.50),
+        (0.83, 0.78), (0.67, 0.66), (0.50, 0.77), (0.33, 0.64), (0.17, 0.78), (0.085, 0.50)]], size)
 
     cells = []
-    for i, (x, row, lvl, d) in enumerate(days):
+    for x, row, lvl, d in days:
         n = d["contributionCount"]
         op = 0.2 if lvl == 0 else 0.95
-        anim = ""
-        if i in eat_at:
-            t = eat_at[i]
-            empty = POND["water"][0]
-            anim = (f'<animate attributeName="fill" calcMode="discrete" dur="{T:.2f}s" repeatCount="indefinite" '
-                    f'keyTimes="0;{t:.4f};{k_end + 0.35 * (1 - k_end):.4f}" values="{POND["water"][lvl]};{empty};{POND["water"][lvl]}"/>'
-                    f'<animate attributeName="fill-opacity" dur="{T:.2f}s" repeatCount="indefinite" '
-                    f'keyTimes="0;{t:.4f};{min(t + 0.004, 0.999):.4f};{k_end + 0.2 * (1 - k_end):.4f};{k_end + 0.6 * (1 - k_end):.4f};1" '
-                    f'values="{op};{op};0.2;0.2;{op};{op}"/>')
         cells.append(
             f'<rect x="{MX + x * STEP}" y="{MT + row * STEP}" width="{CELL}" height="{CELL}" rx="3.5" '
-            f'fill="{POND["water"][lvl]}" fill-opacity="{op}">{anim}'
+            f'fill="{POND["water"][lvl]}" fill-opacity="{op}">'
             f'<title>{d["date"]} · {n} contribution{"s" if n != 1 else ""}</title></rect>')
-
-    motion = (f'<animateMotion dur="{T:.2f}s" repeatCount="indefinite" rotate="auto" '
-              f'keyPoints="0;1;1" keyTimes="0;{k_end:.4f};1" calcMode="linear" path="{path}"/>')
-    # grows as it eats: 55% of its size at the start, full size at the end
-    grow = (f'<animateTransform attributeName="transform" type="scale" dur="{T:.2f}s" repeatCount="indefinite" '
-            f'keyTimes="0;{k_end:.4f};1" values="{size * 0.55:.3f};{size:.3f};{size:.3f}"/>')
 
     pct = round(grown * 100)
     bar_w = 140
@@ -261,7 +278,7 @@ def render(cal, user, theme, bg=None):
     if bg:
         # picture background, dimmed a little so the squares stay readable
         water_layer = (f'<image href="{bg}" x="6" y="6" width="{W - 12}" height="{pond_h}" preserveAspectRatio="xMidYMid slice"/>'
-                       f'<rect x="6" y="6" width="{W - 12}" height="{pond_h}" fill="#04243a" opacity="0.38"/>')
+                       f'<rect x="6" y="6" width="{W - 12}" height="{pond_h}" fill="#3a0406" opacity="0.38"/>')
         pads = ""   # underwater scene: no lily pads on the surface
     else:
         water_layer = (f'<rect x="6" y="6" width="{W - 12}" height="{pond_h}" fill="{bl0}" opacity="0.55" filter="url(#bloom-{tid})"/>'
@@ -317,11 +334,8 @@ def render(cal, user, theme, bg=None):
   {bubbles(MX + gw * 0.82, MT + gh * 0.45, 2.2)}
 
   <!-- koi: deep shadow below, fish above -->
-  <g opacity="0.55" filter="url(#soft)">
-    <g transform="translate(9,13)"><g>{grow}<g transform="translate(-28,0)">{koi_shadow(1)}</g></g></g>
-    {motion}
-  </g>
-  <g><g>{grow}<g transform="translate(-28,0)">{koi(tid, 1)}</g></g>{motion}</g>
+  <g transform="translate(9,13)" opacity="0.5" filter="url(#soft)"><g>{koi_shadow(swim)}{swim.motion()}</g></g>
+  <g>{koi(tid, swim)}{swim.motion()}</g>
 
   {pads}
 
@@ -333,7 +347,7 @@ def render(cal, user, theme, bg=None):
   <g transform="translate({MX - 4},{fy - 15})">
     <rect width="20" height="20" rx="2.5" fill="#c8321f"/>
     <rect x="1.8" y="1.8" width="16.4" height="16.4" rx="1.6" fill="none" stroke="#f6e6d8" stroke-width="0.7" opacity="0.8"/>
-    <text x="10" y="14.6" text-anchor="middle" font-size="13" fill="#f6e6d8">鯉</text>
+    <path d="M3.5,11.5 C6,6.5 11,5.5 15.5,8.5 C13,9.5 11.5,11 9.5,12.5 C7.5,13.5 5.5,13 3.5,11.5 Z M3.5,11.5 L1.5,9 L2,14 Z" fill="#f6e6d8"/>
   </g>
   <text x="{MX + 26}" y="{fy}" font-size="13" letter-spacing="0.6" fill="{f['ink']}" font-style="italic">the koi is {grown_lbl}</text>
   <g transform="translate({W / 2 - bar_w / 2},{fy - 4})">
