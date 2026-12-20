@@ -1,33 +1,90 @@
-"""Frame the git-koi GIF in a small koi-style card.
+"""Let the git-koi koi swim a wide pond card, turning to face where it goes.
 
-    python3 koi/koi_card.py koi/koi.gif koi/koi-card.svg
+    python3 koi/koi_card.py koi/koi.gif koi/koi-card.svg      (needs Pillow)
 
 Run by .github/workflows/git-koi.yml right after the Action draws the day's koi.
-The GIF is embedded, since GitHub blocks outside links inside an SVG.
+The koi itself is drawn by git-koi (https://github.com/yalongwastaken/git-koi).
+In its GIF the koi circles a 512x512 frame. Here each frame is cut around the
+koi and turned so the koi faces right; the card then moves that koi along a
+path with rotate="auto", so it always swims head first. Pictures are embedded,
+since GitHub blocks outside links inside an SVG.
 """
 import base64
 import importlib.util
+import io
+import math
 import sys
 from datetime import date
 from pathlib import Path
+
+from PIL import Image, ImageSequence
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("make_cards", ROOT / "assets/cards/make_cards.py")
 mc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mc)
 
+GIT_KOI = "github.com/yalongwastaken/git-koi"
+STEP = 2            # keep every 2nd GIF frame
+SMOOTH = 4          # frames either side used to find the koi's heading
+
+
+def centroid(frame):
+    a = frame.getchannel("A")
+    w, h = a.size
+    px = a.load()
+    sx = sy = n = 0
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            if px[x, y]:
+                sx += x; sy += y; n += 1
+    return (sx / n, sy / n) if n else (w / 2, h / 2)
+
+
+def swimmer(gif_path):
+    """Animated WebP of the koi facing right, plus where its centre sits in it."""
+    gif = Image.open(gif_path)
+    frames = [f.convert("RGBA") for f in ImageSequence.Iterator(gif)]
+    delay = gif.info.get("duration", 70)
+    cs = [centroid(f) for f in frames]
+    n = len(frames)
+    heads = []
+    for i in range(n):
+        (x0, y0), (x1, y1) = cs[(i - SMOOTH) % n], cs[(i + SMOOTH) % n]
+        heads.append(math.degrees(math.atan2(y1 - y0, x1 - x0)))
+
+    side = 2 * max(frames[0].size)
+    turned = []
+    for i in range(0, n, STEP):
+        canvas = Image.new("RGBA", (side, side))
+        cx, cy = cs[i]
+        canvas.paste(frames[i], (round(side / 2 - cx), round(side / 2 - cy)))
+        # PIL turns counter-clockwise; the heading is measured clockwise (y points down)
+        turned.append(canvas.rotate(heads[i], resample=Image.NEAREST, center=(side / 2, side / 2)))
+
+    box = None
+    for t in turned:
+        b = t.getbbox()
+        if b:
+            box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    sprites = [t.crop(box) for t in turned]
+    buf = io.BytesIO()
+    sprites[0].save(buf, "WEBP", save_all=True, append_images=sprites[1:], duration=delay * STEP,
+                    loop=0, lossless=True, method=6)
+    return buf.getvalue(), sprites[0].size, (side / 2 - box[0], side / 2 - box[1])
+
 
 def koi_card(gif_path):
-    uri = "data:image/gif;base64," + base64.b64encode(Path(gif_path).read_bytes()).decode()
+    webp, (sw, sh), (ox, oy) = swimmer(gif_path)
+    uri = "data:image/webp;base64," + base64.b64encode(webp).decode()
     W, H = 880, 280
     px, py, pw, ph = 300, 18, 562, 244          # the pond the koi roams
-    k = 210                                     # size of the koi's frame
-    # a slow wander through the pond (top-left corner of the frame), closed loop
-    path = (f"M{px-30},{py+20} C{px+120},{py-60} {px+260},{py+90} {px+380},{py-10} "
-            f"S{px+420},{py+110} {px+300},{py+70} S{px+60},{py+120} {px-20},{py+70} "
-            f"S{px-90},{py+60} {px-30},{py+20} Z")
+    s = 0.5                                     # koi size in the card
+    # one smooth loop through the pond, for the koi's centre
+    path = ("M420,90 C500,40 700,40 790,100 C850,140 820,220 720,220 "
+            "C620,220 560,150 470,170 C390,188 340,140 420,90 Z")
     lines = ["A pixel koi that swims here", "every day, drawn from my", "public GitHub activity."]
-    text = "".join(f'<text x="34" y="{104 + i*22}" font-family="{mc.SANS}" font-size="15" fill="{mc.TEXT}" fill-opacity="0.82">{t}</text>'
+    text = "".join(f'<text x="34" y="{98 + i*22}" font-family="{mc.SANS}" font-size="15" fill="{mc.TEXT}" fill-opacity="0.82">{t}</text>'
                    for i, t in enumerate(lines))
     rip = "".join(
         f'<ellipse cx="{x}" cy="{y}" rx="10" ry="3" fill="none" stroke="{mc.PINK}" stroke-opacity="0">'
@@ -44,18 +101,20 @@ def koi_card(gif_path):
     {rip}
     {mc.art("waves-right", px+pw-300, py+ph-66, 300, 68, 'opacity="0.55"')}
     <g>
-      <animateMotion dur="38s" repeatCount="indefinite" path="{path}"/>
-      <image x="0" y="0" width="{k}" height="{k}" href="{uri}" style="image-rendering:pixelated"/>
+      <animateMotion dur="34s" repeatCount="indefinite" rotate="auto" path="{path}"/>
+      <image x="{-ox*s:.1f}" y="{-oy*s:.1f}" width="{sw*s:.1f}" height="{sh*s:.1f}" href="{uri}" style="image-rendering:pixelated"/>
     </g>
     {mc.art("lotus-pad", px+18, py+ph-70, 86, 64)}
   </g>
   <rect x="{px}" y="{py}" width="{pw}" height="{ph}" rx="14" fill="none" stroke="{mc.RED}" stroke-opacity="0.45"/>
-{mc.title(14, 62, "My Koi", mc.ICON_KOI)}
+{mc.title(14, 56, "My Koi", mc.ICON_KOI)}
   {text}
-  <text x="34" y="190" font-family="{mc.SANS}" font-size="14" font-weight="600" fill="{mc.RED}">More commits, bigger koi.</text>
-{mc.chips(34, 206, ["updates daily", "git-koi"], 240)}
-  <text x="34" y="256" font-family="{mc.SANS}" font-size="10" fill="{mc.DIM}">drawn {date.today():%d %b %Y}</text>'''
-    return mc.card(W, H, "My koi: a pixel koi that swims freely around a pond every day, drawn from my public GitHub activity. More commits, bigger koi.", body)
+  <text x="34" y="182" font-family="{mc.SANS}" font-size="14" font-weight="600" fill="{mc.RED}">More commits, bigger koi.</text>
+{mc.chips(34, 196, ["updates daily", "git-koi"], 240)}
+  <text x="34" y="246" font-family="{mc.SANS}" font-size="10.5" fill="{mc.DIM}">Koi by git-koi · {GIT_KOI}</text>
+  <text x="34" y="262" font-family="{mc.SANS}" font-size="10" fill="{mc.DIM}">drawn {date.today():%d %b %Y}</text>'''
+    return mc.card(W, H, f"My koi: a pixel koi drawn by git-koi ({GIT_KOI}) from my public GitHub activity, swimming freely around a pond. More commits, bigger koi.", body)
+
 
 if __name__ == "__main__":
     src, out = sys.argv[1], sys.argv[2]

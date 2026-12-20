@@ -30,7 +30,10 @@ jobs:
           # <!-- koi-line:start --> and <!-- koi-line:end --> markers:
           #   readme-path: README.md
       - name: Frame the koi in its card
-        run: python3 koi/koi_card.py koi/koi.gif koi/koi-card.svg
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pillow
+          "$RUNNER_TEMP/venv/bin/python" koi/koi_card.py koi/koi.gif koi/koi-card.svg
 
       - name: Commit the koi if it changed
         shell: bash
