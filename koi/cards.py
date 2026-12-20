@@ -150,6 +150,7 @@ def pinned(u):
 
 
 ICON_PIN_SMALL = mc.ICON_PIN
+SLICES = [(0, 244), (244, 472), (472, 720)]   # cut halfway between the project tiles
 
 
 def main():
@@ -160,8 +161,14 @@ def main():
         u = fetch(user)
     os.makedirs(out, exist_ok=True)
     Path(out, "stats.svg").write_text(stats(u))
-    Path(out, "pinned.svg").write_text(pinned(u))
-    print(f"wrote stats.svg and pinned.svg to {out}")
+    card = pinned(u)
+    Path(out, "pinned.svg").write_text(card)
+    # one slice per project, so each can link to its own repo in the README
+    for i, (x0, x1) in enumerate(SLICES, 1):
+        Path(out, f"pinned-{i}.svg").write_text(card.replace(
+            'width="720" height="250" viewBox="0 0 720 250"',
+            f'width="{x1 - x0}" height="250" viewBox="{x0} 0 {x1 - x0} 250"', 1))
+    print(f"wrote stats.svg, pinned.svg and {len(SLICES)} pinned slices to {out}")
 
 
 if __name__ == "__main__":

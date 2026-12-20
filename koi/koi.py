@@ -173,7 +173,7 @@ def koi(tid, swim):
   {b(pelvic, 'fill="#fdf7ef" fill-opacity="0.85"')}
   <!-- body -->
   {b(BODY, 'fill="#fbf3e6"')}
-  <g clip-path="url(#{cid})" filter="url(#rough-{tid})">
+  <g clip-path="url(#{cid})">
     <ellipse cx="17" cy="0" rx="8.5" ry="7.2" fill="#e4501d"/>
     {b("M7,-11 C4,-5 6,-1 2,2 C-2,5 -7,3 -8,-1 C-9,-6 -5,-11 7,-11 Z", 'fill="#ee7426"')}
     {b("M-4,4 C-6,9 -12,11 -15,8 C-17,5 -14,2 -9,1 C-7,0 -5,1 -4,4 Z M-24,3 C-27,5 -31,4 -33,2 C-30,1 -27,1 -24,3 Z", 'fill="#e85e22"')}
@@ -207,7 +207,7 @@ def lily(x, y, r, rot, drift=0):
             f'values="0;{drift};0" dur="16s" repeatCount="indefinite"/>') if drift else ""
     return (f'<g transform="translate({x},{y})">'
             f'<ellipse cx="3" cy="4" rx="{r}" ry="{r * 0.92}" fill="{POND["shadow"]}" opacity="0.45" filter="url(#soft)"/>'
-            f'<g>{anim}<path d="{pad}" fill="url(#padg)" filter="url(#rough-pad)"/>'
+            f'<g>{anim}<path d="{pad}" fill="url(#padg)"/>'
             f'<g stroke="{vein}" stroke-width="0.9" opacity="0.6" fill="none">{veins}</g></g></g>')
 
 
@@ -299,21 +299,9 @@ def render(cal, user, theme, bg=None):
   </radialGradient>
   <!-- watercolor blooms: noise thresholded into soft pigment pools -->
   <filter id="bloom-{tid}" x="0" y="0" width="100%" height="100%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="4" seed="11" result="n"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="2" seed="11" result="n"/>
     <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -3.2 1.9" result="m"/>
     <feComposite in="SourceGraphic" in2="m" operator="in"/>
-  </filter>
-  <filter id="grain-{tid}" x="0" y="0" width="100%" height="100%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/>
-    <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.09 0"/>
-  </filter>
-  <filter id="rough-{tid}" x="-10%" y="-10%" width="120%" height="120%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.35" numOctaves="2" seed="5" result="t"/>
-    <feDisplacementMap in="SourceGraphic" in2="t" scale="2.6" xChannelSelector="R" yChannelSelector="G"/>
-  </filter>
-  <filter id="rough-pad" x="-10%" y="-10%" width="120%" height="120%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="9" result="t"/>
-    <feDisplacementMap in="SourceGraphic" in2="t" scale="3" xChannelSelector="R" yChannelSelector="G"/>
   </filter>
   <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>
   <clipPath id="clip-{tid}"><rect x="6" y="6" width="{W - 12}" height="{pond_h}" rx="22"/></clipPath>
@@ -338,8 +326,6 @@ def render(cal, user, theme, bg=None):
   <g>{koi(tid, swim)}{swim.motion()}</g>
 
   {pads}
-
-  <rect x="6" y="6" width="{W - 12}" height="{pond_h}" filter="url(#grain-{tid})"/>
 </g>
 <rect x="6.5" y="6.5" width="{W - 13}" height="{pond_h - 1}" rx="22" fill="none" stroke="{POND['rim']}" stroke-opacity="0.6"/>
 

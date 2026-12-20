@@ -34,7 +34,7 @@ def card(w, h, label, body, extra_defs=""):
     <stop offset="0" stop-color="#b3262c"/><stop offset="1" stop-color="{RED}"/>
   </linearGradient>
   <clipPath id="cardclip"><rect width="{w}" height="{h}" rx="14"/></clipPath>
-{KOI_DEFS}{extra_defs}
+{KOI_DEFS if "#koi" in body else ""}{extra_defs}
 </defs>
 <g clip-path="url(#cardclip)">
   <rect width="{w}" height="{h}" fill="url(#cardbg)"/>

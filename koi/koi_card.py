@@ -25,7 +25,7 @@ mc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mc)
 
 GIT_KOI = "github.com/yalongwastaken/git-koi"
-STEP = 2            # keep every 2nd GIF frame
+STEP = 3            # keep every 3rd GIF frame
 SMOOTH = 4          # frames either side used to find the koi's heading
 
 
@@ -79,10 +79,10 @@ def koi_card(gif_path):
     uri = "data:image/webp;base64," + base64.b64encode(webp).decode()
     W, H = 880, 280
     px, py, pw, ph = 300, 18, 562, 244          # the pond the koi roams
-    s = 0.5                                     # koi size in the card
+    s = 0.8                                     # koi size in the card
     # one smooth loop through the pond, for the koi's centre
-    path = ("M420,90 C500,40 700,40 790,100 C850,140 820,220 720,220 "
-            "C620,220 560,150 470,170 C390,188 340,140 420,90 Z")
+    path = ("M440,95 C520,62 690,62 775,110 C830,145 805,200 715,200 "
+            "C625,200 565,155 480,168 C405,182 365,140 440,95 Z")
     lines = ["A pixel koi that swims here", "every day, drawn from my", "public GitHub activity."]
     text = "".join(f'<text x="34" y="{98 + i*22}" font-family="{mc.SANS}" font-size="15" fill="{mc.TEXT}" fill-opacity="0.82">{t}</text>'
                    for i, t in enumerate(lines))
