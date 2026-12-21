@@ -17,14 +17,15 @@ import datetime
 import json
 import math
 import os
+import random
 import re
 import sys
 import urllib.request
 
 FULL_AT = 1000            # contributions for a fully grown koi
 MIN_SIZE, MAX_SIZE = 0.40, 0.85
-SPEED = 52               # px per second while swimming
-BEAT = 1.5               # seconds per tail beat
+SPEED = 78               # px per second while swimming
+BEAT = 1.05              # seconds per tail beat
 FRAMES = 8               # body poses per tail beat
 ANCHOR = 17              # point of the fish (its head) that rides the path
 CELL, GAP = 11, 3
@@ -158,7 +159,7 @@ def koi(tid, swim):
             "M-33,0 C-43,1.5 -50,4 -58,6 M-33,0 C-42,3 -50,8 -62,12")
     pelvic = ("M-12,-6 C-15,-11 -20,-12 -23,-11 C-20,-9 -17,-7 -15,-5 Z "
               "M-12,6 C-15,11 -20,12 -23,11 C-20,9 -17,7 -15,5 Z")
-    flap = ('<animateTransform attributeName="transform" type="rotate" values="4;-14;4" dur="3s" '
+    flap = ('<animateTransform attributeName="transform" type="rotate" values="4;-14;4" dur="1.9s" '
             'repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>')
     return f"""<g transform="scale({swim.size:.3f}) translate({-ANCHOR},0)">
   <defs><clipPath id="{cid}">{b(BODY, "")}</clipPath></defs>
@@ -219,7 +220,7 @@ def swirl(x, y, r, rot, begin):
         for k in range(3))
     return (f'<g transform="translate({x},{y}) rotate({rot})" fill="none" stroke="{POND["foam"]}" '
             f'stroke-linecap="round" opacity="0.7">{arcs}'
-            f'<animate attributeName="opacity" values="0.75;0.25;0.75" dur="6s" begin="{begin}s" repeatCount="indefinite"/></g>')
+            f'<animate attributeName="opacity" values="0.75;0.25;0.75" dur="4s" begin="{begin}s" repeatCount="indefinite"/></g>')
 
 
 def bubbles(x, y, begin):
@@ -227,10 +228,60 @@ def bubbles(x, y, begin):
     for k, (dx, dy, r) in enumerate([(0, 0, 1.6), (5, -4, 1.0), (-3, -8, 1.3), (7, -11, 0.8)]):
         out.append(
             f'<circle cx="{x + dx}" cy="{y + dy}" r="{r}" fill="none" stroke="{POND["foam"]}" stroke-width="0.7">'
-            f'<animate attributeName="opacity" values="0;0.9;0" dur="4.5s" begin="{begin + k * 0.5}s" repeatCount="indefinite"/>'
-            f'<animate attributeName="cy" values="{y + dy};{y + dy - 6}" dur="4.5s" begin="{begin + k * 0.5}s" repeatCount="indefinite"/>'
+            f'<animate attributeName="opacity" values="0;0.9;0" dur="3s" begin="{begin + k * 0.35}s" repeatCount="indefinite"/>'
+            f'<animate attributeName="cy" values="{y + dy};{y + dy - 6}" dur="3s" begin="{begin + k * 0.35}s" repeatCount="indefinite"/>'
             f'</circle>')
     return "".join(out)
+
+
+def shimmer(W, H, rng):
+    """Soft patches of light drifting over the water."""
+    out = []
+    for _ in range(5):
+        cx, cy = rng.uniform(40, W - 40), rng.uniform(20, H - 20)
+        rx, ry = rng.uniform(40, 90), rng.uniform(10, 22)
+        d, dx = rng.randint(6, 11), rng.choice([-1, 1]) * rng.randint(25, 55)
+        out.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="{rx:.0f}" ry="{ry:.0f}" fill="{POND["foam"]}" opacity="0.06" filter="url(#soft)">'
+                   f'<animateTransform attributeName="transform" type="translate" values="0 0;{dx} {dx // 3};0 0" dur="{d}s" repeatCount="indefinite"/>'
+                   f'<animate attributeName="opacity" values="0.03;0.12;0.03" dur="{d / 2:.1f}s" repeatCount="indefinite"/></ellipse>')
+    return "".join(out)
+
+
+def petals(W, H, rng):
+    """Sakura petals floating across the pond."""
+    out = []
+    for _ in range(7):
+        y0, d = rng.uniform(-10, H * 0.8), rng.randint(9, 15)
+        sc, spin = rng.uniform(0.35, 0.6), rng.randint(3, 5)
+        path = (f"M-20,{y0:.0f} C{W * 0.25:.0f},{y0 + 50:.0f} {W * 0.5:.0f},{y0 - 25:.0f} {W * 0.7:.0f},{y0 + 60:.0f} "
+                f"S{W * 0.95:.0f},{y0 + 40:.0f} {W + 20},{y0 + 90:.0f}")
+        out.append(f'<g opacity="0.85"><animateMotion dur="{d}s" begin="{-rng.uniform(0, d):.1f}s" repeatCount="indefinite" rotate="auto" path="{path}"/>'
+                   f'<g transform="scale({sc:.2f})"><path d="M0,-9 C7,-9 9,-2 6,4 C4,8 0,9 0,9 C0,9 -4,8 -6,4 C-9,-2 -7,-9 0,-9 Z" fill="#ffd1dc">'
+                   f'<animateTransform attributeName="transform" type="rotate" values="0;360" dur="{spin}s" repeatCount="indefinite"/></path></g></g>')
+    return "".join(out)
+
+
+def mouth_bubbles(size):
+    """Little bubbles puffed from the koi's mouth; they ride along with the fish."""
+    mx = (28 - ANCHOR) * size + 2
+    out = []
+    for k, (side, r) in enumerate([(-1, 1.5), (1, 1.0), (-1, 1.2)]):
+        b = k * 0.6
+        out.append(f'<circle cx="{mx:.1f}" cy="0" r="{r}" fill="none" stroke="{POND["foam"]}" stroke-width="0.7" opacity="0">'
+                   f'<animate attributeName="cx" values="{mx:.1f};{mx + 4:.1f}" dur="1.85s" begin="{b}s" repeatCount="indefinite"/>'
+                   f'<animate attributeName="cy" values="0;{side * 10}" dur="1.85s" begin="{b}s" repeatCount="indefinite"/>'
+                   f'<animate attributeName="opacity" values="0;0.85;0" dur="1.85s" begin="{b}s" repeatCount="indefinite"/></circle>')
+    return "".join(out)
+
+
+def food(x, y):
+    """A pellet drops in and sends out a ripple, every 6 seconds."""
+    return (f'<circle cx="{x:.0f}" cy="{y:.0f}" r="1.8" fill="#f3c27a" opacity="0">'
+            f'<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.05;0.6;0.7" dur="6s" repeatCount="indefinite"/>'
+            f'<animate attributeName="cy" values="{y - 14:.0f};{y:.0f};{y + 3:.0f};{y + 3:.0f}" keyTimes="0;0.1;0.6;1" dur="6s" repeatCount="indefinite"/></circle>'
+            f'<circle cx="{x:.0f}" cy="{y:.0f}" r="2" fill="none" stroke="{POND["foam"]}" stroke-width="1" opacity="0">'
+            f'<animate attributeName="r" values="2;26;26" keyTimes="0;0.4;1" dur="6s" begin="0.6s" repeatCount="indefinite"/>'
+            f'<animate attributeName="opacity" values="0.6;0;0" keyTimes="0;0.4;1" dur="6s" begin="0.6s" repeatCount="indefinite"/></circle>')
 
 
 def render(cal, user, theme, bg=None):
@@ -257,13 +308,17 @@ def render(cal, user, theme, bg=None):
         (0.17, 0.24), (0.33, 0.36), (0.50, 0.26), (0.67, 0.38), (0.83, 0.24), (0.915, 0.50),
         (0.83, 0.78), (0.67, 0.66), (0.50, 0.77), (0.33, 0.64), (0.17, 0.78), (0.085, 0.50)]], size)
 
+    rng = random.Random(7)
     cells = []
     for x, row, lvl, d in days:
         n = d["contributionCount"]
         op = 0.2 if lvl == 0 else 0.95
+        lo = 0.4 if lvl == 0 else 0.7
+        twinkle = (f'<animate attributeName="fill-opacity" values="{op};{lo};{op}" dur="{rng.uniform(1.9, 4.2):.1f}s" '
+                   f'begin="{rng.uniform(0, 4):.1f}s" repeatCount="indefinite"/>')
         cells.append(
             f'<rect x="{MX + x * STEP}" y="{MT + row * STEP}" width="{CELL}" height="{CELL}" rx="3.5" '
-            f'fill="{POND["water"][lvl]}" fill-opacity="{op}">'
+            f'fill="{POND["water"][lvl]}" fill-opacity="{op}">{twinkle}'
             f'<title>{d["date"]} · {n} contribution{"s" if n != 1 else ""}</title></rect>')
 
     pct = round(grown * 100)
@@ -312,6 +367,7 @@ def render(cal, user, theme, bg=None):
   <rect x="6" y="6" width="{W - 12}" height="{pond_h}" fill="url(#pond-{tid})"/>
   {water_layer}
 
+  {shimmer(W, pond_h, rng)}
   <g>{''.join(cells)}</g>
 
   {swirl(MX + gw * 0.12, MT + gh * 0.25, 9, 20, 0)}
@@ -323,9 +379,11 @@ def render(cal, user, theme, bg=None):
 
   <!-- koi: deep shadow below, fish above -->
   <g transform="translate(9,13)" opacity="0.5" filter="url(#soft)"><g>{koi_shadow(swim)}{swim.motion()}</g></g>
-  <g>{koi(tid, swim)}{swim.motion()}</g>
+  <g>{koi(tid, swim)}{mouth_bubbles(size)}{swim.motion()}</g>
+  {food(*swim.point(swim.length * 0.3))}
 
   {pads}
+  {petals(W, pond_h, rng)}
 </g>
 <rect x="6.5" y="6.5" width="{W - 13}" height="{pond_h - 1}" rx="22" fill="none" stroke="{POND['rim']}" stroke-opacity="0.6"/>
 
