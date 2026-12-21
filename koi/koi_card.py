@@ -27,6 +27,7 @@ spec.loader.exec_module(mc)
 GIT_KOI = "github.com/yalongwastaken/git-koi"
 STEP = 3            # keep every 3rd GIF frame
 SMOOTH = 4          # frames either side used to find the koi's heading
+SIZE = 0.8          # koi size in the card; frames are shrunk to this when built, so the browser never rescales them
 
 
 def centroid(frame):
@@ -41,8 +42,8 @@ def centroid(frame):
     return (sx / n, sy / n) if n else (w / 2, h / 2)
 
 
-def swimmer(gif_path):
-    """Animated WebP of the koi facing right, plus where its centre sits in it."""
+def swimmer(gif_path, scale=1.0):
+    """Animated WebP of the koi facing right, at `scale`, plus where its centre sits in it."""
     gif = Image.open(gif_path)
     frames = [f.convert("RGBA") for f in ImageSequence.Iterator(gif)]
     delay = gif.info.get("duration", 70)
@@ -67,19 +68,19 @@ def swimmer(gif_path):
         b = t.getbbox()
         if b:
             box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
-    sprites = [t.crop(box) for t in turned]
+    size = (round((box[2] - box[0]) * scale), round((box[3] - box[1]) * scale))
+    sprites = [t.crop(box).resize(size, Image.NEAREST) for t in turned]
     buf = io.BytesIO()
     sprites[0].save(buf, "WEBP", save_all=True, append_images=sprites[1:], duration=delay * STEP,
                     loop=0, lossless=True, method=6)
-    return buf.getvalue(), sprites[0].size, (side / 2 - box[0], side / 2 - box[1])
+    return buf.getvalue(), size, ((side / 2 - box[0]) * scale, (side / 2 - box[1]) * scale)
 
 
 def koi_card(gif_path):
-    webp, (sw, sh), (ox, oy) = swimmer(gif_path)
+    webp, (sw, sh), (ox, oy) = swimmer(gif_path, SIZE)
     uri = "data:image/webp;base64," + base64.b64encode(webp).decode()
     W, H = 880, 280
     px, py, pw, ph = 300, 18, 562, 244          # the pond the koi roams
-    s = 0.8                                     # koi size in the card
     # one smooth loop through the pond, for the koi's centre
     path = ("M440,95 C520,62 690,62 775,110 C830,145 805,200 715,200 "
             "C625,200 565,155 480,168 C405,182 365,140 440,95 Z")
@@ -102,7 +103,7 @@ def koi_card(gif_path):
     {mc.art("waves-right", px+pw-300, py+ph-66, 300, 68, 'opacity="0.55"')}
     <g>
       <animateMotion dur="34s" repeatCount="indefinite" rotate="auto" path="{path}"/>
-      <image x="{-ox*s:.1f}" y="{-oy*s:.1f}" width="{sw*s:.1f}" height="{sh*s:.1f}" href="{uri}" style="image-rendering:pixelated"/>
+      <image x="{-ox:.1f}" y="{-oy:.1f}" width="{sw}" height="{sh}" href="{uri}" style="image-rendering:pixelated"/>
     </g>
     {mc.art("lotus-pad", px+18, py+ph-70, 86, 64)}
   </g>

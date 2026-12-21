@@ -245,9 +245,9 @@ def shimmer(W, H, rng):
         cx, cy = rng.uniform(40, W - 40), rng.uniform(20, H - 20)
         rx, ry = rng.uniform(40, 90), rng.uniform(10, 22)
         d, dx = rng.randint(6, 11), rng.choice([-1, 1]) * rng.randint(25, 55)
-        out.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="{rx:.0f}" ry="{ry:.0f}" fill="{POND["foam"]}" opacity="0.06" filter="url(#soft)">'
+        out.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="{rx:.0f}" ry="{ry:.0f}" fill="url(#glint)" opacity="0.06">'
                    f'<animateTransform attributeName="transform" type="translate" values="0 0;{dx} {dx // 3};0 0" dur="{d}s" repeatCount="indefinite"/>'
-                   f'<animate attributeName="opacity" values="0.03;0.12;0.03" dur="{d / 2:.1f}s" repeatCount="indefinite"/></ellipse>')
+                   f'<animate attributeName="opacity" values="0.08;0.3;0.08" dur="{d / 2:.1f}s" repeatCount="indefinite"/></ellipse>')
     return "".join(out)
 
 
@@ -331,7 +331,7 @@ def render(cal, user, theme, bg=None):
         n = d["contributionCount"]
         op = 0.2 if lvl == 0 else 0.95
         lo = 0.4 if lvl == 0 else 0.7
-        twinkle = (f'<animate attributeName="fill-opacity" values="{op};{lo};{op}" dur="{rng.uniform(1.9, 4.2):.1f}s" '
+        twinkle = "" if rng.random() > 0.12 else (f'<animate attributeName="fill-opacity" values="{op};{lo};{op}" dur="{rng.uniform(1.9, 4.2):.1f}s" '
                    f'begin="{rng.uniform(0, 4):.1f}s" repeatCount="indefinite"/>')
         cells.append(
             f'<rect x="{MX + x * STEP}" y="{MT + row * STEP}" width="{CELL}" height="{CELL}" rx="3.5" '
@@ -378,6 +378,7 @@ def render(cal, user, theme, bg=None):
   <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>
   <clipPath id="clip-{tid}"><rect x="6" y="6" width="{W - 12}" height="{pond_h}" rx="22"/></clipPath>
   {ART_DEFS}
+  <radialGradient id="glint"><stop offset="0" stop-color="{POND['foam']}"/><stop offset="1" stop-color="{POND['foam']}" stop-opacity="0"/></radialGradient>
   <linearGradient id="bar-{tid}" x1="0" x2="1"><stop offset="0" stop-color="#e4501d"/><stop offset="1" stop-color="#f6a35c"/></linearGradient>
 </defs>
 
