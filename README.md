@@ -21,9 +21,9 @@
 <p align="center"><sub><b>CrediPay</b> <a href="https://github.com/Anamika-snas/UPI-Credit-Score-for-Small-Shops-">Repo</a> · <a href="https://upi-credit-score-for-small-shops.vercel.app/onboarding">Live</a> &nbsp;|&nbsp; <b>AuraLoop</b> <a href="https://github.com/Anamika-snas/finance-controller">Repo</a> · <a href="https://finance-controller-nine.vercel.app">Live</a> &nbsp;|&nbsp; <b>Campus Connect ERP</b> <a href="https://campushub.mlrit.ac.in">Live</a> (private repo) &nbsp;|&nbsp; <a href="https://github.com/Anamika-snas?tab=repositories">All repos →</a></sub></p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/koi-dark.svg?v=2" />
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/koi.svg?v=2" />
-  <img width="100%" alt="Koi pond: the koi grows with my contributions" src="https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/koi.svg?v=2" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/koi-dark.svg?v=3" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/koi.svg?v=3" />
+  <img width="100%" alt="Koi pond: the koi grows with my contributions" src="https://raw.githubusercontent.com/Anamika-snas/Anamika-snas/output/koi.svg?v=3" />
 </picture>
 
 <p align="center"><img src="./koi/koi-card.svg" width="100%" alt="My koi: a pixel koi drawn by git-koi from my public GitHub activity, swimming freely around a pond. More commits, bigger koi." /></p>

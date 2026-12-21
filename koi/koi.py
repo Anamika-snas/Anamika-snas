@@ -2,8 +2,8 @@
 """Koi pond contribution graph — a watercolor pond.
 
 Each day is a patch of water. More contributions -> deeper, darker water.
-One kohaku koi glides around the pond in a smooth endless loop, its body
-bending through the turns and its tail trailing in a wave. Its size depends on
+One kohaku koi (the drawing in koi-art.svg) glides around the pond in a
+smooth endless loop, waving its tail and fins. Its size depends on
 your yearly contributions (full at FULL_AT). Animated SVG (SMIL), no JS, no web
 fonts, so it renders inside a GitHub README <img>.
 
@@ -61,6 +61,10 @@ BODY = ("M28,0 C28,-6.5 21,-10 11,-10 C-1,-10 -14,-7.5 -25,-4 "
         "C-14,7.5 -1,10 11,10 C21,10 28,6.5 28,0 Z")
 TAIL = ("M-32,0 C-40,-4 -48,-13 -66,-15 C-58,-9 -54,-4 -56,0 "
         "C-54,4 -58,9 -66,15 C-48,13 -40,4 -32,0 Z")
+ART = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "koi-art.svg")).read()
+ART_BEAT = 2.0            # seconds per tail beat for the koi-art fish (its file says 2.8s)
+ART_DEFS = ART[ART.index("<defs>") + 6:ART.index("</defs>")].replace('dur="2.8s"', f'dur="{ART_BEAT}s"')
+ART_CX, ART_CY, ART_LEN, ART_HEAD = 880, 255, 590, 1094   # body centre, length and mouth x in koi-art.svg
 FIN = "M0,0 C-1,-11 -10,-17 -19,-17 C-15,-12 -10,-6 -6,0 Z"   # pectoral, rooted at 0,0
 
 
@@ -261,9 +265,22 @@ def petals(W, H, rng):
     return "".join(out)
 
 
+def koi_art(size):
+    """The koi from koi-art.svg, centred on the swim point, as long as the old drawn koi."""
+    k = 94 * size / ART_LEN
+    ease = "0.45 0 0.55 1;0.45 0 0.55 1"
+    # head swings side to side with each tail beat, and the fish surges a little
+    sway = (f'<animateTransform attributeName="transform" type="rotate" values="-7;7;-7" keyTimes="0;0.5;1" '
+            f'calcMode="spline" keySplines="{ease}" dur="{ART_BEAT}s" repeatCount="indefinite"/>')
+    surge = (f'<animateTransform attributeName="transform" type="translate" values="0,0;3,0;0,0" keyTimes="0;0.5;1" '
+             f'calcMode="spline" keySplines="{ease}" dur="{ART_BEAT / 2}s" repeatCount="indefinite"/>')
+    return (f'<g>{surge}<g>{sway}<g transform="scale({k:.4f}) translate({-ART_CX},{-ART_CY})">'
+            f'<use href="#koiart"/></g></g></g>')
+
+
 def mouth_bubbles(size):
     """Little bubbles puffed from the koi's mouth; they ride along with the fish."""
-    mx = (28 - ANCHOR) * size + 2
+    mx = (ART_HEAD - ART_CX) * 94 * size / ART_LEN + 2
     out = []
     for k, (side, r) in enumerate([(-1, 1.5), (1, 1.0), (-1, 1.2)]):
         b = k * 0.6
@@ -360,6 +377,7 @@ def render(cal, user, theme, bg=None):
   </filter>
   <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>
   <clipPath id="clip-{tid}"><rect x="6" y="6" width="{W - 12}" height="{pond_h}" rx="22"/></clipPath>
+  {ART_DEFS}
   <linearGradient id="bar-{tid}" x1="0" x2="1"><stop offset="0" stop-color="#e4501d"/><stop offset="1" stop-color="#f6a35c"/></linearGradient>
 </defs>
 
@@ -377,9 +395,8 @@ def render(cal, user, theme, bg=None):
   {bubbles(MX + gw * 0.25, MT + gh * 0.6, 0)}
   {bubbles(MX + gw * 0.82, MT + gh * 0.45, 2.2)}
 
-  <!-- koi: deep shadow below, fish above -->
-  <g transform="translate(9,13)" opacity="0.5" filter="url(#soft)"><g>{koi_shadow(swim)}{swim.motion()}</g></g>
-  <g>{koi(tid, swim)}{mouth_bubbles(size)}{swim.motion()}</g>
+  <!-- koi (its drawing carries its own soft shadow) -->
+  <g>{koi_art(size)}{mouth_bubbles(size)}{swim.motion()}</g>
   {food(*swim.point(swim.length * 0.3))}
 
   {pads}
