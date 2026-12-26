@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="244" height="250" viewBox="0 0 244 250" role="img" aria-label="Pinned projects: CrediPay, a UPI credit score for small shops; AuraLoop, a Gen-Z finance prototype; Campus Connect ERP, the MLRIT ERP portal.">
+<defs>
+  <linearGradient id="cardbg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0d0b0f"/><stop offset="1" stop-color="#150b10"/>
+  </linearGradient>
+  <radialGradient id="redglow" cx="85%" cy="30%" r="60%">
+    <stop offset="0" stop-color="#e5484d" stop-opacity="0.13"/><stop offset="1" stop-color="#e5484d" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#b3262c"/><stop offset="1" stop-color="#e5484d"/>
+  </linearGradient>
+  <clipPath id="cardclip"><rect width="720" height="250" rx="14"/></clipPath>
+
+</defs>
+<g clip-path="url(#cardclip)">
+  <rect width="720" height="250" fill="url(#cardbg)"/>
+  <rect width="720" height="250" fill="url(#redglow)"/>
+  <g transform="translate(26,40)"><path d="M3,-11 L11,-3 L7,-2 L2,3 L3,8 L0,11 L-4,4 L-10,10 L-11,9 L-5,3 L-11,-1 L-8,-4 L-3,-3 L2,-8 Z" fill="#e5484d"/></g>
+  <text x="48" y="46" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" font-weight="600" fill="#efe6e1">Pinned Projects</text>
+  <text x="702" y="46" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" fill="#8b8790">View all &#8594;</text>
+  <rect x="22" y="70" width="216" height="156" rx="10" fill="#130c10" stroke="#3a1e24"/>
+  <rect x="36" y="86" width="40" height="40" rx="9" fill="#1f1216" stroke="#3a1e24"/>
+  <g transform="translate(56,106)"><path d="M9,-9 A12,12 0 1,0 9,9" fill="none" stroke="#e5484d" stroke-width="5" stroke-linecap="round"/><path d="M-2,-4 L6,-4 M-2,4 L6,4" stroke="#f4a7b0" stroke-width="2" stroke-linecap="round"/></g>
+  <text x="88" y="102" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#efe6e1">CrediPay</text>
+  <text x="88" y="122" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">UPI Credit Score for</text><text x="88" y="138" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">Small Shops</text>
+  <circle cx="42" cy="205" r="5" fill="#3178c6"/>
+  <text x="53" y="209" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">TypeScript</text>
+  <g transform="translate(200,204)"><path d="M0,-8 L2.4,-2.5 L8,-2.4 L3.6,1.2 L5,7 L0,3.8 L-5,7 L-3.6,1.2 L-8,-2.4 L-2.4,-2.5 Z" fill="#b3adb1"/></g><text x="224" y="209" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">0</text>
+  <rect x="250" y="70" width="216" height="156" rx="10" fill="#130c10" stroke="#3a1e24"/>
+  <rect x="264" y="86" width="40" height="40" rx="9" fill="#1f1216" stroke="#3a1e24"/>
+  <g transform="translate(284,106)"><circle r="11" fill="none" stroke="#e5484d" stroke-width="3" stroke-dasharray="52 18"><animateTransform attributeName="transform" type="rotate" values="0;360" dur="6s" repeatCount="indefinite"/></circle><circle r="5" fill="none" stroke="#f4a7b0" stroke-width="2"/></g>
+  <text x="316" y="102" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#efe6e1">AuraLoop</text>
+  <text x="316" y="122" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">Gen-Z Finance</text><text x="316" y="138" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">Prototype</text>
+  <circle cx="270" cy="205" r="5" fill="#f1e05a"/>
+  <text x="281" y="209" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">JavaScript</text>
+  <g transform="translate(428,204)"><path d="M0,-8 L2.4,-2.5 L8,-2.4 L3.6,1.2 L5,7 L0,3.8 L-5,7 L-3.6,1.2 L-8,-2.4 L-2.4,-2.5 Z" fill="#b3adb1"/></g><text x="452" y="209" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">0</text>
+  <rect x="478" y="70" width="216" height="156" rx="10" fill="#130c10" stroke="#3a1e24"/>
+  <rect x="492" y="86" width="40" height="40" rx="9" fill="#1f1216" stroke="#3a1e24"/>
+  <g transform="translate(512,106)"><path d="M-12,-4 L0,-11 L12,-4 Z M-10,9 H10 M-8,-2 V7 M-3,-2 V7 M3,-2 V7 M8,-2 V7" fill="#e5484d" stroke="#e5484d" stroke-width="2" stroke-linejoin="round"/></g>
+  <text x="544" y="102" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" fill="#efe6e1">Campus Connect ERP</text>
+  <text x="544" y="122" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">MLRIT ERP Portal</text>
+  <circle cx="498" cy="205" r="5" fill="#3178c6"/>
+  <text x="509" y="209" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">TypeScript</text>
+  <text x="680" y="209" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#b3adb1">live &#8599;</text>
+</g>
+<rect x="0.5" y="0.5" width="719" height="249" rx="14" fill="none" stroke="#3a1e24"/>
+</svg>
